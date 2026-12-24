@@ -1,0 +1,410 @@
+[24.12.2026 22:07] POULCHECK: <!DOCTYPE html>
+
+<html lang=“tr”>
+
+<head>
+
+<meta charset=“UTF-8”>
+
+<meta name=“viewport” content=“width=device-width,initial-scale=1”>
+
+<title>POULCHECK TURNuVA</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#101522;color:#fff;font-family:Arial,sans-serif}
+
+header{padding:20px;background:#192235;border-bottom:2px solid #d4ad55}
+
+h1{margin:0;color:#e9c46a;letter-spacing:2px;font-size:25px}
+
+.sub{color:#aab4c5;font-size:12px;margin-top:7px}
+
+main{max-width:1100px;margin:20px auto;padding:12px}
+
+.panel{background:#192235;border:1px solid #354158;border-radius:12px;padding:15px;margin-bottom:15px}
+
+h2{font-size:17px;color:#e9c46a;margin-top:0}
+
+input{background:#101522;color:white;border:1px solid #45536d;border-radius:6px;padding:9px;width:100%;min-width:0}
+
+button{background:#d4ad55;color:#151515;border:0;padding:11px 16px;border-radius:7px;font-weight:bold;cursor:pointer}
+
+button.secondary{background:#354158;color:white}
+
+table{width:100%;border-collapse:collapse}
+
+th,td{padding:9px 5px;text-align:center;border-bottom:1px solid #354158}
+
+th{color:#e9c46a;font-size:12px}
+
+td input{text-align:center}
+
+.total{font-weight:bold;color:#e9c46a}
+
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+.small{font-size:11px;color:#9ba9bd}
+
+.overlay{max-width:440px;margin:0 auto;padding:12px}
+
+.overlay .panel{background:rgba(16,21,34,.96)}
+
+.rank{color:#e9c46a;font-weight:bold;width:30px}
+
+.team{font-weight:bold;text-align:left}
+
+.kills{font-weight:bold;color:#e9c46a}
+
+.overlay table td{padding:13px 5px}
+
+.overlay table th{padding:10px 5px}
+
+.hidden{display:none}
+
+@media(max-width:600px){
+
+ main{padding:5px}
+
+ th,td{font-size:11px;padding:7px 2px}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<h1>POULCHECK TURNuVA</h1>
+
+<div class=“sub”>PUBG MOBILE • 16 EKİP • 5 MAÇ • KILL SİSTEMİ</div>
+
+</header>
+
+<main id=“admin”>
+
+<div class=“panel”>
+
+<h2>TURNuva YÖNETİM PANELİ</h2>
+
+<p class=“small”>Her maç bittikten sonra ekiplerin kill sayılarını gir.</p>
+
+<div class=“actions”>
+
+<button onclick=“save()”>DEĞİŞİKLİKLERİ KAYDET</button>
+
+<button class=“secondary” onclick=“openOverlay()”>YAYIN EKRANINI AÇ</button>
+
+</div>
+
+<p id=“status” class=“small”>Veriler henüz değiştirilmedi.</p>
+
+</div>
+
+<div class=“panel”>
+
+<h2>EKİP İSİMLERİ</h2>
+
+<div id=“names”></div>
+
+</div>
+
+<div class=“panel”>
+
+<h2>MAÇ SONU KILL GİRİŞİ</h2>
+
+<p class=“small”>Her hücreye ilgili ekibin o maçtaki kill sayısını yaz.</p>
+
+<div style=“overflow-x:auto”>
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>EKİP</th>
+
+<th>MAÇ 1</th>
+
+<th>MAÇ 2</th>
+
+<th>MAÇ 3</th>
+
+<th>MAÇ 4</th>
+
+<th>MAÇ 5</th>
+
+<th>TOPLAM</th>
+
+</tr>
+
+</thead>
+
+<tbody id=“entries”></tbody>
+
+</table>
+
+</div>
+
+<div class=“actions”>
+
+<button onclick=“save()”>PUANLARI KAYDET</button>
+
+<button class=“secondary” onclick=“resetScores()”>PUANLARI SIFIRLA</button>
+
+</div>
+
+</div>
+
+</main>
+
+<div id=“screen” class=“overlay hidden”>
+
+<div class=“panel”>
+
+<h1 style=“font-size:24px;text-align:center”>POULCHECK</h1>
+
+<div class=“sub” style=“text-align:center”>CANLI TURNUVA SIRALAMASI</div>
+
+<h2 style=“text-align:center;margin-top:20px”>GENEL SIRALAMA</h2>
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>SIRA</th>
+
+<th>EKİP</th>
+
+<th>KILL</th>
+
+</tr>
+
+</thead>
+
+<tbody id=“leaderboard”></tbody>
+
+</table>
+
+<div class=“sub” style=“text-align:center;margin-top:15px”>
+
+5 MAÇ • 1 KILL = 1 PUAN
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const KEY=“poulcheck_turnuva_v1”;
+
+let teams=Array.from({length:16},(_,i)=>({
+
+ name:”EKİP “+(i+1),
+
+ matches:[0,0,0,0,0]
+
+}));
+
+function load(){
+
+ try{
+
+ const data=JSON.parse(localStorage.getItem(KEY));
+
+ if(Array.isArray(data)&&data.length===16) teams=data;
+
+ }catch(e){}
+
+}
+
+function total(t){
+
+ return t.matches.reduce((a,b)=>a+(Number(b)||0),0);
+
+}
+
+function save(){
+
+ teams.forEach(t=>{
+
+ t.matches=t.matches.map(v=>Math.max(0,Math.floor(Number(v)||0)));
+
+ });
+
+ localStorage.setItem(KEY,JSON.stringify(teams));
+
+ render();
+
+ document.getElementById(“status”).textContent=
+
+ “Kaydedildi: “+new Date().toLocaleTimeString(“tr-TR”);
+
+}
+
+function render(){
+
+ const names=document.getElementById(“names”);
+
+ names.innerHTML=“”;
+[24.12.2026 22:07] POULCHECK: teams.forEach((t,i)=>{
+
+ const div=document.createElement(“div”);
+
+ div.style.marginBottom=“8px”;
+
+ div.innerHTML=‘<div class=“small”>EKİP ‘+(i+1)+’</div>’;
+
+ const input=document.createElement(“input”);
+
+ input.value=t.name;
+
+ input.addEventListener(“input”,()=>t.name=input.value);
+
+ div.appendChild(input);
+
+ names.appendChild(div);
+
+ });
+
+ const entries=document.getElementById(“entries”);
+
+ entries.innerHTML=“”;
+
+ teams.forEach((t,i)=>{
+
+ const tr=document.createElement(“tr”);
+
+ let html=“<td>”+(i+1)+”</td>”;
+
+ for(let m=0;m<5;m++){
+
+ html+=“<td><input type=‘number’ min=‘0’ step=‘1’ value=‘”+t.matches[m]+”’ data-team=‘”+i+”’ data-match=‘”+m+”’></td>”;
+
+ }
+
+ html+=“<td class=‘total’>”+total(t)+”</td>”;
+
+ tr.innerHTML=html;
+
+ entries.appendChild(tr);
+
+ });
+
+ entries.querySelectorAll(“input”).forEach(input=>{
+
+ input.addEventListener(“input”,e=>{
+
+ const i=Number(e.target.dataset.team);
+
+ const m=Number(e.target.dataset.match);
+
+ teams[i].matches[m]=Math.max(0,Math.floor(Number(e.target.value)||0));
+
+ const row=e.target.closest(“tr”);
+
+ row.querySelector(“.total”).textContent=total(teams[i]);
+
+ });
+
+ });
+
+ renderLeaderboard();
+
+}
+
+function renderLeaderboard(){
+
+ const body=document.getElementById(“leaderboard”);
+
+ if(!body)return;
+
+ const sorted=teams.map((t,i)=>({...t,index:i}))
+
+ .sort((a,b)=>total(b)-total(a));
+
+ body.innerHTML=“”;
+
+ sorted.forEach((t,i)=>{
+
+ const tr=document.createElement(“tr”);
+
+ if(i===0)tr.style.background=“#3b3422”;
+
+ tr.innerHTML=
+
+ ‘<td class=“rank”>’+(i+1)+’</td>’+
+
+ ‘<td class=“team”></td>’+
+
+ ‘<td class=“kills”>’+total(t)+’</td>’;
+
+ tr.children[1].textContent=t.name;
+
+ body.appendChild(tr);
+
+ });
+
+}
+
+function resetScores(){
+
+ if(!confirm(“Bütün 5 maçın kill sayılarını sıfırlamak istiyor musun?”))return;
+
+ teams.forEach(t=>t.matches=[0,0,0,0,0]);
+
+ save();
+
+}
+
+function openOverlay(){
+
+ window.open(location.pathname+”?view=overlay”,”poulcheck_overlay”);
+
+}
+
+function updateView(){
+
+ load();
+
+ render();
+
+}
+
+if(new URLSearchParams(location.search).get(“view”)===“overlay”){
+
+ document.getElementById(“admin”).classList.add(“hidden”);
+
+ document.getElementById(“screen”).classList.remove(“hidden”);
+
+ document.body.style.background=“transparent”;
+
+ updateView();
+
+ setInterval(updateView,1500);
+
+}else{
+
+ load();
+
+ render();
+
+ window.addEventListener(“storage”,updateView);
+
+}
+
+</script>
+
+</body>
+
+</html>
